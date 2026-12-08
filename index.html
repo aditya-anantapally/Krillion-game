@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krillion AI Multiplayer Dive</title>
+  <title>Krillion AI Dive</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: 'Space Mono', monospace;
+      font-family: 'Courier New', Courier, monospace;
       background: #020617;
       color: #f0f9ff;
       min-height: 100vh;
@@ -28,7 +28,7 @@
     .card {
       position: relative;
       z-index: 1;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(6px);
       border: 2px solid #38bdf8;
       box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
@@ -49,7 +49,7 @@
       color: #7dd3fc;
     }
     input, button {
-      font-family: 'Space Mono', monospace;
+      font-family: 'Courier New', Courier, monospace;
       padding: 0.75rem;
       margin: 0.4rem 0;
       width: 100%;
@@ -65,7 +65,7 @@
     .hidden { display: none; }
     .timer-ring { font-size: 2.2rem; font-weight: bold; color: #38bdf8; margin: 0.4rem 0; }
     .timer-low { color: #f472b6; }
-    .status-msg { min-height: 1.3rem; font-size: 0.82rem; margin-top: 0.35rem; font-weight: bold; }
+    .status-msg { min-height: 1.3rem; font-size: 0.85rem; margin-top: 0.35rem; font-weight: bold; }
     .shake { animation: shake 0.35s ease; border-color: #f43f5e !important; }
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
@@ -139,13 +139,11 @@
       <h3>Deepest Divers</h3>
       <ul id="leaderboard"></ul>
       <button id="next-btn" class="hidden" onclick="nextRound()">Dive Deeper</button>
+      <button id="restart-btn" class="hidden" onclick="location.reload()" style="background:#334155; margin-top:0.5rem;">Play Again</button>
     </div>
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getDatabase, ref, set, get, onValue, update } from "https://gstatic.com";
-
     // 1. KEEP THIS PLACEHOLDER (GitHub Actions injects your secret automatically)
     const GEMINI_API_KEY = "YOUR_GEMINI_API_KEY";
 
@@ -160,14 +158,38 @@
       appId: "1:1000720505118:web:7930dd4906e807763d910f"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-
-    let questions = [];
-    fetch('./questions.json').then(r => r.json()).then(data => questions = data);
+    // Built-in fallback prompts in case questions.json fails to load
+    let questions = [
+      "Name a country that has won the FIFA World Cup",
+      "Name a moon in our solar system",
+      "Name an element on the periodic table with a single-letter symbol",
+      "Name a movie that won Best Picture at the Oscars",
+      "Name a U.S. state that borders Canada",
+      "Name a musical instrument in a symphony orchestra",
+      "Name a dog breed recognized by the AKC"
+    ];
+    fetch('./questions.json').then(r => r.json()).then(data => { if (Array.isArray(data) && data.length) questions = data; }).catch(() => {});
 
     const playerId = "p_" + Math.random().toString(36).substring(2, 9);
-    let roomCode = "", isHost = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
+    let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
+    let soloName = "Diver", soloScore = 0;
+
+    // Load Firebase safely so a blocked CDN never breaks Solo Mode
+    let db = null, fb = null;
+    async function ensureFirebase() {
+      if (db && fb) return true;
+      try {
+        const appMod = await import("https://jsdelivr.net");
+        const dbMod = await import("https://jsdelivr.net");
+        const app = appMod.initializeApp(firebaseConfig);
+        db = dbMod.getDatabase(app);
+        fb = dbMod;
+        return true;
+      } catch (e) {
+        alert("Multiplayer server is blocked on this network! Try Solo Dive instead.");
+        return false;
+      }
+    }
 
     // --- ANIMATED OCEAN CANVAS ---
     const canvas = document.getElementById("ocean-canvas");
@@ -208,7 +230,7 @@
         ctx.fill();
       });
 
-      ctx.font = "12px 'Space Mono', monospace";
+      ctx.font = "12px 'Courier New', monospace";
       ctx.fillStyle = "rgba(125, 211, 252, 0.35)";
       landmarks.forEach(lm => {
         const yPos = canvas.height * 0.5 + (lm.depth - visualDepth) * 0.4;
