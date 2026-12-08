@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Krillion AI Multiplayer Dive</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Space Mono', monospace;
+      background: #020617;
+      color: #f0f9ff;
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+      overflow-x: hidden;
+    }
+    #ocean-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(6px);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+      padding: 1.75rem;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+    }
+    .krill-title { font-size: 1.8rem; color: #38bdf8; margin: 0 0 0.25rem; letter-spacing: 2px; }
+    .depth-hud {
+      background: rgba(12, 74, 110, 0.85);
+      border: 1px solid #38bdf8;
+      padding: 0.5rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      font-weight: bold;
+      color: #7dd3fc;
+    }
+    input, button {
+      font-family: 'Space Mono', monospace;
+      padding: 0.75rem;
+      margin: 0.4rem 0;
+      width: 100%;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.95rem;
+    }
+    input { background: #1e293b; color: #fff; border: 1px solid #475569; transition: 0.15s; }
+    input:focus { outline: none; border-color: #38bdf8; }
+    button { background: #0284c7; color: white; font-weight: bold; cursor: pointer; transition: 0.15s; }
+    button:hover:not(:disabled) { background: #0ea5e9; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .hidden { display: none; }
+    .timer-ring { font-size: 2.2rem; font-weight: bold; color: #38bdf8; margin: 0.4rem 0; }
+    .timer-low { color: #f472b6; }
+    .status-msg { min-height: 1.3rem; font-size: 0.82rem; margin-top: 0.35rem; font-weight: bold; }
+    .shake { animation: shake 0.35s ease; border-color: #f43f5e !important; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    ul { list-style: none; padding: 0; text-align: left; }
+    li {
+      background: #1e293b;
+      border-left: 4px solid #38bdf8;
+      padding: 0.6rem 0.75rem;
+      margin: 0.4rem 0;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      gap: 0.5rem;
+    }
+    .tier-badge {
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: bold;
+      background: #0f172a;
+      color: #38bdf8;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ocean-canvas"></canvas>
+
+  <div class="card">
+    <h1 class="krill-title">🦐 KRILLION</h1>
+    <div id="depth-bar" class="depth-hud hidden">DEPTH: <span id="my-depth">0</span>m / 7,000m</div>
+
+    <!-- HOME SCREEN -->
+    <div id="home-screen">
+      <p style="font-size:0.85rem; color:#bae6fd;">AI-graded deep dive. Obscure answers sink you deeper.</p>
+      <input id="player-name" placeholder="Diver nickname" maxlength="15" />
+      <button onclick="createRoom()">Create Dive Lobby</button>
+      <hr style="border-color:#334155; margin: 1rem 0;">
+      <input id="room-code-input" placeholder="4-Letter Room Code" maxlength="4" style="text-transform:uppercase;" />
+      <button onclick="joinRoom()">Join Dive</button>
+    </div>
+
+    <!-- LOBBY SCREEN -->
+    <div id="lobby-screen" class="hidden">
+      <h2>DIVE CODE: <span id="display-code" style="color:#38bdf8;"></span></h2>
+      <ul id="player-list"></ul>
+      <button id="start-btn" class="hidden" onclick="startRound(0)">Begin Dive</button>
+      <p id="waiting-msg" class="hidden">Waiting for host to start the dive...</p>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="hidden">
+      <div style="font-size:0.8rem; color:#7dd3fc;">ROUND <span id="round-num">1</span> / 7</div>
+      <div class="timer-ring" id="timer">25</div>
+      <h3 id="prompt-text" style="min-height: 3rem;"></h3>
+      <input id="answer-input" placeholder="Type a niche answer & press Enter..." autocomplete="off" />
+      <button id="submit-btn" onclick="tryAnswer()">Check & Lock In</button>
+      <div id="feedback-msg" class="status-msg"></div>
+    </div>
+
+    <!-- RESULTS SCREEN -->
+    <div id="results-screen" class="hidden">
+      <h2>Dive Report</h2>
+      <ul id="round-results"></ul>
+      <h3>Deepest Divers</h3>
+      <ul id="leaderboard"></ul>
+      <button id="next-btn" class="hidden" onclick="nextRound()">Dive Deeper</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getDatabase, ref, set, get, onValue, update } from "https://gstatic.com";
+
+    // 1. PASTE YOUR FREE GEMINI API KEY HERE
+    const GEMINI_API_KEY = "YOUR_GEMINI_API_KEY";
+
+    // 2. PASTE YOUR FIREBASE CONFIG HERE
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9M5S_NNtjK6LhIR0Iwbt0JrGUa3jf-7M",
+      authDomain: "krill-a5724.firebaseapp.com",
+      databaseURL: "https://krill-a5724-default-rtdb.firebaseio.com",
+      projectId: "krill-a5724",
+      storageBucket: "krill-a5724.firebasestorage.app",
+      messagingSenderId: "1000720505118",
+      appId: "1:1000720505118:web:7930dd4906e807763d910f"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let questions = [];
+    fetch('./questions.json').then(r => r.json()).then(data => questions = data);
+
+    const playerId = "p_" + Math.random().toString(36).substring(2, 9);
+    let roomCode = "", isHost = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
+
+    // --- ANIMATED OCEAN CANVAS ---
+    const canvas = document.getElementById("ocean-canvas");
+    const ctx = canvas.getContext("2d");
+    let visualDepth = 0;
+    const bubbles = Array.from({ length: 35 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() * 3 + 1, s: Math.random() * 0.002 + 0.001
+    }));
+    const landmarks = [
+      { depth: 500, label: "🪸 Coral Reef (500m)" },
+      { depth: 1500, label: "🦈 Twilight Zone (1,500m)" },
+      { depth: 3000, label: "🚢 Sunken Wreck (3,000m)" },
+      { depth: 5000, label: "🌋 Hydrothermal Vents (5,000m)" },
+      { depth: 6800, label: "🦑 Abyssal Trench (6,800m)" }
+    ];
+
+    function drawOcean() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      visualDepth += (currentDepth - visualDepth) * 0.05;
+
+      const ratio = Math.min(1, visualDepth / 7000);
+      const topR = Math.round(2 * (1 - ratio));
+      const topG = Math.round(132 * (1 - ratio) + 6 * ratio);
+      const topB = Math.round(199 * (1 - ratio) + 23 * ratio);
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
+      grad.addColorStop(1, "#020617");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "rgba(186, 230, 253, 0.25)";
+      bubbles.forEach(b => {
+        b.y -= b.s;
+        if (b.y < 0) b.y = 1;
+        ctx.beginPath();
+        ctx.arc(b.x * canvas.width, b.y * canvas.height, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.font = "12px 'Space Mono', monospace";
+      ctx.fillStyle = "rgba(125, 211, 252, 0.35)";
+      landmarks.forEach(lm => {
+        const yPos = canvas.height * 0.5 + (lm.depth - visualDepth) * 0.4;
+        if (yPos > -30 && yPos < canvas.height + 30) {
+          ctx.fillText(`--- ${lm.label} ---`, 20, yPos);
+        }
+      });
+
+      const krillY = canvas.height * 0.45 + Math.sin(Date.now() / 300) * 12;
+      ctx.font = "34px serif";
+      ctx.fillText("🦐", 32, krillY);
+
+      requestAnimationFrame(drawOcean);
+    }
+    drawOcean();
+
+    // --- GEMINI AI GRADING ---
+    async function gradeWithGemini(promptText, userAnswer) {
+      const url = `https://googleapis.com{GEMINI_API_KEY}`;
+      const systemInstruction = `You are the judge for a Krillion trivia game. Given a prompt and a player's answer, determine if the answer is factually valid. If invalid or gibberish, return {"valid": false, "points": 0}. If valid, assign exact Krillion rarity points based on how obscure/uncommon the answer is among average people:
+- 100: One in a Krillion (ultra-obscure, experts only)
+- 85: Deep Cut (very rare, impressive pull)
+- 60: Rare (uncommon, clever)
+- 30: Schooler (solid mid-tier, known by many)
+- 15: Too Clever (an answer people think is rare so it gets guessed often)
+- 10: Plankton (most obvious top-of-mind answer)
+Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${systemInstruction}\n\nPrompt: "${promptText}"\nPlayer Answer: "${userAnswer}"` }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+          })
+        });
+        const data = await res.json();
+        const text = data.candidates[0].content.parts[0].text;
+        return JSON.parse(text);
+      } catch (err) {
+        console.error(err);
+        return { valid: false, points: 0 };
+      }
+    }
+
+    function getTierLabel(pts) {
+      if (pts >= 100) return "🌟 ONE IN A KRILLION";
+      if (pts >= 85) return "🏮 DEEP CUT";
+      
