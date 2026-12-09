@@ -18,18 +18,11 @@
       padding: 1rem;
       overflow-x: hidden;
     }
-    #ocean-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-    }
+    #ocean-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
     .card {
       position: relative;
       z-index: 1;
       background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(6px);
       border: 2px solid #38bdf8;
       box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
       padding: 1.75rem;
@@ -57,9 +50,9 @@
       border: none;
       font-size: 0.95rem;
     }
-    input { background: #1e293b; color: #fff; border: 1px solid #475569; transition: 0.15s; }
+    input { background: #1e293b; color: #fff; border: 1px solid #475569; }
     input:focus { outline: none; border-color: #38bdf8; }
-    button { background: #0284c7; color: white; font-weight: bold; cursor: pointer; transition: 0.15s; }
+    button { background: #0284c7; color: white; font-weight: bold; cursor: pointer; }
     button:hover:not(:disabled) { background: #0ea5e9; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     .hidden { display: none; }
@@ -107,18 +100,18 @@
     <div id="home-screen">
       <p style="font-size:0.85rem; color:#bae6fd;">AI-graded deep dive. Obscure answers sink you deeper.</p>
       <input id="player-name" placeholder="Diver nickname" maxlength="15" />
-      <button onclick="startSolo()" style="background:#0ea5e9;">Solo Dive (1 Player)</button>
-      <button onclick="createRoom()">Create Dive Lobby</button>
+      <button id="btn-solo" type="button" style="background:#0ea5e9;">Solo Dive (1 Player)</button>
+      <button id="btn-create" type="button">Create Dive Lobby</button>
       <hr style="border-color:#334155; margin: 1rem 0;">
       <input id="room-code-input" placeholder="4-Letter Room Code" maxlength="4" style="text-transform:uppercase;" />
-      <button onclick="joinRoom()">Join Dive</button>
+      <button id="btn-join" type="button">Join Dive</button>
     </div>
 
     <!-- LOBBY SCREEN -->
     <div id="lobby-screen" class="hidden">
       <h2>DIVE CODE: <span id="display-code" style="color:#38bdf8;"></span></h2>
       <ul id="player-list"></ul>
-      <button id="start-btn" class="hidden" onclick="startRound(0)">Begin Dive</button>
+      <button id="start-btn" type="button" class="hidden">Begin Dive</button>
       <p id="waiting-msg" class="hidden">Waiting for host to start the dive...</p>
     </div>
 
@@ -128,7 +121,7 @@
       <div class="timer-ring" id="timer">25</div>
       <h3 id="prompt-text" style="min-height: 3rem;"></h3>
       <input id="answer-input" placeholder="Type a niche answer & press Enter..." autocomplete="off" />
-      <button id="submit-btn" onclick="tryAnswer()">Check & Lock In</button>
+      <button id="submit-btn" type="button">Check & Lock In</button>
       <div id="feedback-msg" class="status-msg"></div>
     </div>
 
@@ -138,16 +131,14 @@
       <ul id="round-results"></ul>
       <h3>Deepest Divers</h3>
       <ul id="leaderboard"></ul>
-      <button id="next-btn" class="hidden" onclick="nextRound()">Dive Deeper</button>
-      <button id="restart-btn" class="hidden" onclick="location.reload()" style="background:#334155; margin-top:0.5rem;">Play Again</button>
+      <button id="next-btn" type="button" class="hidden">Dive Deeper</button>
+      <button id="restart-btn" type="button" class="hidden" style="background:#334155; margin-top:0.5rem;">Play Again</button>
     </div>
   </div>
 
-  <script type="module">
-    // 1. KEEP THIS PLACEHOLDER (GitHub Actions injects your secret automatically)
+  <script>
     const GEMINI_API_KEY = "YOUR_GEMINI_API_KEY";
 
-    // 2. YOUR FIREBASE CONFIG
     const firebaseConfig = {
       apiKey: "AIzaSyB9M5S_NNtjK6LhIR0Iwbt0JrGUa3jf-7M",
       authDomain: "https://firebaseapp.com",
@@ -158,7 +149,6 @@
       appId: "1:1000720505118:web:7930dd4906e807763d910f"
     };
 
-    // Built-in fallback prompts in case questions.json fails to load
     let questions = [
       "Name a country that has won the FIFA World Cup",
       "Name a moon in our solar system",
@@ -168,28 +158,11 @@
       "Name a musical instrument in a symphony orchestra",
       "Name a dog breed recognized by the AKC"
     ];
-    fetch('./questions.json').then(r => r.json()).then(data => { if (Array.isArray(data) && data.length) questions = data; }).catch(() => {});
+    fetch('./questions.json').then(r => r.json()).then(d => { if (Array.isArray(d) && d.length) questions = d; }).catch(() => {});
 
     const playerId = "p_" + Math.random().toString(36).substring(2, 9);
     let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
     let soloName = "Diver", soloScore = 0;
-
-    // Load Firebase safely so a blocked CDN never breaks Solo Mode
-    let db = null, fb = null;
-    async function ensureFirebase() {
-      if (db && fb) return true;
-      try {
-        const appMod = await import("https://jsdelivr.net");
-        const dbMod = await import("https://jsdelivr.net");
-        const app = appMod.initializeApp(firebaseConfig);
-        db = dbMod.getDatabase(app);
-        fb = dbMod;
-        return true;
-      } catch (e) {
-        alert("Multiplayer server is blocked on this network! Try Solo Dive instead.");
-        return false;
-      }
-    }
 
     // --- ANIMATED OCEAN CANVAS ---
     const canvas = document.getElementById("ocean-canvas");
@@ -199,18 +172,17 @@
       x: Math.random(), y: Math.random(), r: Math.random() * 3 + 1, s: Math.random() * 0.002 + 0.001
     }));
     const landmarks = [
-      { depth: 500, label: "🪸 Coral Reef (500m)" },
-      { depth: 1500, label: "🦈 Twilight Zone (1,500m)" },
-      { depth: 3000, label: "🚢 Sunken Wreck (3,000m)" },
-      { depth: 5000, label: "🌋 Hydrothermal Vents (5,000m)" },
-      { depth: 6800, label: "🦑 Abyssal Trench (6,800m)" }
+      { depth: 500, label: "Coral Reef (500m)" },
+      { depth: 1500, label: "Twilight Zone (1,500m)" },
+      { depth: 3000, label: "Sunken Wreck (3,000m)" },
+      { depth: 5000, label: "Hydrothermal Vents (5,000m)" },
+      { depth: 6800, label: "Abyssal Trench (6,800m)" }
     ];
 
     function drawOcean() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
       visualDepth += (currentDepth - visualDepth) * 0.05;
-
       const ratio = Math.min(1, visualDepth / 7000);
       const topR = Math.round(2 * (1 - ratio));
       const topG = Math.round(132 * (1 - ratio) + 6 * ratio);
@@ -242,7 +214,6 @@
       const krillY = canvas.height * 0.45 + Math.sin(Date.now() / 300) * 12;
       ctx.font = "34px serif";
       ctx.fillText("🦐", 32, krillY);
-
       requestAnimationFrame(drawOcean);
     }
     drawOcean();
@@ -273,4 +244,6 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
         return JSON.parse(text);
       } catch (err) {
         console.error(err);
-        return { valid: false, points: 0 };
+        return { valid: false, points: 0, error: true };
+      }
+    }
