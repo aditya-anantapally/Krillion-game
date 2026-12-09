@@ -96,7 +96,6 @@
     <h1 class="krill-title">🦐 KRILLION</h1>
     <div id="depth-bar" class="depth-hud hidden">DEPTH: <span id="my-depth">0</span>m / 7,000m</div>
 
-    <!-- HOME SCREEN -->
     <div id="home-screen">
       <p style="font-size:0.85rem; color:#bae6fd;">AI-graded deep dive. Obscure answers sink you deeper.</p>
       <input id="player-name" placeholder="Diver nickname" maxlength="15" />
@@ -107,7 +106,6 @@
       <button id="btn-join" type="button">Join Dive</button>
     </div>
 
-    <!-- LOBBY SCREEN -->
     <div id="lobby-screen" class="hidden">
       <h2>DIVE CODE: <span id="display-code" style="color:#38bdf8;"></span></h2>
       <ul id="player-list"></ul>
@@ -115,7 +113,6 @@
       <p id="waiting-msg" class="hidden">Waiting for host to start the dive...</p>
     </div>
 
-    <!-- GAME SCREEN -->
     <div id="game-screen" class="hidden">
       <div style="font-size:0.8rem; color:#7dd3fc;">ROUND <span id="round-num">1</span> / 7</div>
       <div class="timer-ring" id="timer">25</div>
@@ -125,7 +122,6 @@
       <div id="feedback-msg" class="status-msg"></div>
     </div>
 
-    <!-- RESULTS SCREEN -->
     <div id="results-screen" class="hidden">
       <h2>Dive Report</h2>
       <ul id="round-results"></ul>
@@ -137,6 +133,10 @@
   </div>
 
   <script>
+    window.onerror = function(msg, url, line) {
+      alert("Script Error on line " + line + ": " + msg);
+    };
+
     const GEMINI_API_KEY = "YOUR_GEMINI_API_KEY";
 
     const firebaseConfig = {
@@ -164,7 +164,6 @@
     let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
     let soloName = "Diver", soloScore = 0;
 
-    // --- ANIMATED OCEAN CANVAS ---
     const canvas = document.getElementById("ocean-canvas");
     const ctx = canvas.getContext("2d");
     let visualDepth = 0;
@@ -218,7 +217,6 @@
     }
     drawOcean();
 
-    // --- GEMINI AI GRADING ---
     async function gradeWithGemini(promptText, userAnswer) {
       const url = `https://googleapis.com{GEMINI_API_KEY}`;
       const systemInstruction = `You are the judge for a Krillion trivia game. Given a prompt and a player's answer, determine if the answer is factually valid. If invalid or gibberish, return {"valid": false, "points": 0}. If valid, assign exact Krillion rarity points based on how obscure/uncommon the answer is among average people:
@@ -247,3 +245,228 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
         return { valid: false, points: 0, error: true };
       }
     }
+
+    function getTierLabel(pts) {
+      if (pts >= 100) return "ONE IN A KRILLION";
+if (pts >= 85) return "DEEP CUT";
+if (pts >= 60) return "RARE";
+if (pts >= 30) return "SCHOOLER";
+if (pts >= 15) return "TOO CLEVER";
+if (pts >= 10) return "PLANKTON";
+return "MISS";
+}
+const show = (id) => {
+["home-screen", "lobby-screen", "game-screen", "results-screen"].forEach(s => document.getElementById(s).classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+};
+function startSolo() {
+isSolo = true;
+isHost = true;
+soloName = document.getElementById("player-name").value.trim() || "Diver";
+soloScore = 0;
+currentRound = 0;
+currentDepth = 0;
+document.getElementById("my-depth").innerText = "0";
+document.getElementById("depth-bar").classList.remove("hidden");
+startSoloRound(0);
+}
+function startSoloRound(roundIdx) {
+currentRound = roundIdx;
+show("game-screen");
+document.getElementById("round-num").innerText = currentRound + 1;
+document.getElementById("prompt-text").innerText = questions[currentRound];
+startCountdown(Date.now() + 25000);
+}
+function finishSoloRound(answerText, points) {
+clearInterval(timerInterval);
+timerInterval = null;
+soloScore += points;
+currentDepth = soloScore * 10;
+document.getElementById("my-depth").innerText = currentDepth;
+show("results-screen");
+document.getElementById("round-results").innerHTML = <li> <div><b>${soloName}</b>: ${answerText}</div> <span class="tier-badge">${getTierLabel(points)} (+${points * 10}m)</span> </li>;
+document.getElementById("leaderboard").innerHTML = <li><span>${soloName}</span><span>${currentDepth}m (${soloScore} pts)</span></li>;
+if (currentRound + 1 < questions.length) {
+document.getElementById("next-btn").classList.remove("hidden");
+document.getElementById("restart-btn").classList.add("hidden");
+} else {
+document.getElementById("next-btn").classList.add("hidden");
+document.getElementById("restart-btn").classList.remove("hidden");
+}
+}
+const fbUrl = (path) => ${firebaseConfig.databaseURL}/${path}.json;
+async function createRoom() {
+try {
+isSolo = false;
+const name = document.getElementById("player-name").value.trim() || "Host";
+roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+isHost = true;
+const res = await fetch(fbUrl(rooms/${roomCode}), {
+method: "PUT",
+body: JSON.stringify({ status: "lobby", round: 0, players: { [playerId]: { name, score: 0 } } })
+});
+if (!res.ok) throw new Error("Firebase blocked or rules denied");
+pollRoom();
+} catch (e) {
+alert("Multiplayer is blocked on this Wi-Fi network! Use Solo Dive instead.");
+}
+}
+async function joinRoom() {
+try {
+isSolo = false;
+const name = document.getElementById("player-name").value.trim() || "Diver";
+roomCode = document.getElementById("room-code-input").value.trim().toUpperCase();
+const res = await fetch(fbUrl(rooms/${roomCode}));
+const data = await res.json();
+if (!data) return alert("Dive room not found!");
+await fetch(fbUrl(rooms/${roomCode}/players/${playerId}), {
+method: "PUT",
+body: JSON.stringify({ name, score: 0 })
+});
+pollRoom();
+} catch (e) {
+alert("Multiplayer is blocked on this Wi-Fi network! Use Solo Dive instead.");
+}
+}
+let lastStatus = "", lastRound = -1;
+function pollRoom() {
+document.getElementById("display-code").innerText = roomCode;
+document.getElementById("depth-bar").classList.remove("hidden");
+const tick = async () => {
+const res = await fetch(fbUrl(rooms/${roomCode}));
+const data = await res.json();
+if (!data) return;
+currentRound = data.round;
+const me = data.players && data.players[playerId];
+if (me) {
+currentDepth = me.score * 10;
+document.getElementById("my-depth").innerText = currentDepth;
+}
+if (data.status === "lobby") {
+show("lobby-screen");
+document.getElementById("player-list").innerHTML = Object.values(data.players || {}).map(p => <li><span>${p.name}</span><span>0m</span></li>).join("");
+document.getElementById(isHost ? "start-btn" : "waiting-msg").classList.remove("hidden");
+}
+if (data.status === "playing" && (lastStatus !== "playing" || lastRound !== currentRound)) {
+lastStatus = "playing";
+lastRound = currentRound;
+show("game-screen");
+document.getElementById("round-num").innerText = currentRound + 1;
+document.getElementById("prompt-text").innerText = questions[currentRound];
+startCountdown(data.endTime);
+}
+if (data.status === "results" && lastStatus !== "results") {
+lastStatus = "results";
+clearInterval(timerInterval);
+timerInterval = null;
+show("results-screen");
+const roundAns = (data.answers && data.answers[currentRound]) || {};
+document.getElementById("round-results").innerHTML = Object.entries(data.players).map(([id, p]) => {
+const ans = roundAns[id] || { text: "(blank)", points: 0 };
+return <li><div><b>${p.name}</b>: ${ans.text}</div><span class="tier-badge">${getTierLabel(ans.points)} (+${ans.points * 10}m)</span></li>;
+}).join("");
+document.getElementById("leaderboard").innerHTML = Object.values(data.players)
+.sort((a, b) => b.score - a.score)
+.map(p => <li><span>${p.name}</span><span>${p.score * 10}m (${p.score} pts)</span></li>).join("");
+document.getElementById("next-btn").classList.toggle("hidden", !(isHost && currentRound + 1 < questions.length));
+document.getElementById("restart-btn").classList.toggle("hidden", isHost && currentRound + 1 < questions.length);
+}
+};
+tick();
+setInterval(tick, 1500);
+}
+async function startRound(roundIdx) {
+if (isSolo) return startSoloRound(roundIdx);
+await fetch(fbUrl(rooms/${roomCode}), {
+method: "PATCH",
+body: JSON.stringify({ status: "playing", round: roundIdx, endTime: Date.now() + 25000 })
+});
+}
+function startCountdown(endTime) {
+if (timerInterval) return;
+lockedIn = false;
+const inputEl = document.getElementById("answer-input");
+const btnEl = document.getElementById("submit-btn");
+const fbEl = document.getElementById("feedback-msg");
+inputEl.value = "";
+inputEl.disabled = false;
+btnEl.disabled = false;
+fbEl.innerText = "";
+inputEl.focus();
+const timerEl = document.getElementById("timer");
+timerEl.classList.remove("timer-low");
+timerInterval = setInterval(async () => {
+const left = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+timerEl.innerText = left;
+if (left <= 10) timerEl.classList.add("timer-low");
+if (left === 0) {
+clearInterval(timerInterval);
+timerInterval = null;
+if (!lockedIn) {
+lockedIn = true;
+if (isSolo) return finishSoloRound("(time out)", 0);
+await fetch(fbUrl(rooms/${roomCode}/answers/${currentRound}/${playerId}), {
+method: "PUT",
+body: JSON.stringify({ text: "(time out)", points: 0 })
+});
+}
+if (isHost && !isSolo) setTimeout(tallyRound, 1500);
+}
+}, 250);
+}
+async function tryAnswer() {
+if (lockedIn) return;
+const inputEl = document.getElementById("answer-input");
+const btnEl = document.getElementById("submit-btn");
+const fbEl = document.getElementById("feedback-msg");
+const raw = inputEl.value.trim();
+if (!raw) return;
+btnEl.disabled = true;
+fbEl.style.color = "#38bdf8";
+fbEl.innerText = "Checking with sonar...";
+const result = await gradeWithGemini(questions[currentRound], raw);
+if (lockedIn) return;
+if (!result.valid) {
+btnEl.disabled = false;
+fbEl.style.color = "#fb7185";
+fbEl.innerText = result.error ? "Sonar error—check API key!" : "${raw}" didn't count—try another!;
+inputEl.classList.remove("shake");
+void inputEl.offsetWidth;
+inputEl.classList.add("shake");
+inputEl.select();
+return;
+}
+lockedIn = true;
+inputEl.disabled = true;
+if (isSolo) return finishSoloRound(raw.toLowerCase(), result.points);
+fbEl.style.color = "#4ade80";
+fbEl.innerText = "Locked in! Waiting for other divers...";
+await fetch(fbUrl(rooms/${roomCode}/answers/${currentRound}/${playerId}), {
+method: "PUT",
+body: JSON.stringify({ text: raw.toLowerCase(), points: result.points })
+});
+}
+async function tallyRound() {
+const res = await fetch(fbUrl(rooms/${roomCode}));
+const data = await res.json();
+const roundAns = (data.answers && data.answers[currentRound]) || {};
+const counts = {};
+Object.values(roundAns).forEach(a => { counts[a.text] = (counts[a.text] || 0) + 1; });
+const updates = { status: "results" };
+Object.entries(data.players).forEach(([id, p]) => {
+const ans = roundAns[id];
+let pts = ans ? ans.points : 0;
+if (ans && ans.points > 0 && counts[ans.text] > 1) pts = Math.floor(pts / 2);
+updates[answers/${currentRound}/${id}/points] = pts;
+updates[players/${id}/score] = p.score + pts;
+});
+await fetch(fbUrl(rooms/${roomCode}), { method: "PATCH", body: JSON.stringify(updates) });
+}
+document.getElementById("btn-solo").addEventListener("click", startSolo);
+document.getElementById("btn-create").addEventListener("click", createRoom);
+document.getElementById("btn-join").addEventListener("click", joinRoom);
+document.getElementById("start-btn").addEventListener("click", () => startRound(0));
+document.getElementById("submit-btn").addEventListener("click", tryAnswer);
+document.getElementById("next-btn").addEventListener("click", () => startRound(currentRound + 1));
+document.getElementById("restart-btn").addEventListener("click", () => location.reload());
+document.getElementById("answer-input").addEventListener("keydown", (e) => { if (e.key === "Enter") tryAnswer(); });
