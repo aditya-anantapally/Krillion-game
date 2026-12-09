@@ -211,24 +211,26 @@
 
     function ensureOneInAKrillion(list) {
       return list.map((q) => {
-        const entries = Object.entries(q.answers || {});
+        const answers = { ...(q.answers || {}) };
+        const entries = Object.entries(answers);
         if (!entries.length) return q;
 
-        const maxPts = Math.max(...entries.map(([, pts]) => pts));
-        const topWords = entries.filter(([, pts]) => pts === maxPts).map(([word]) => word);
+        const maxPts = Math.max(...entries.map(([, pts]) => Number(pts)));
+        const topWords = entries
+          .filter(([, pts]) => Number(pts) === maxPts)
+          .map(([word]) => word);
 
-        // Pick 1 winner for 100 pts (use the last/rarest listed entry)
         const krillionWinner = topWords[topWords.length - 1];
-
         for (const word of topWords) {
-          q.answers[word] = word === krillionWinner ? 100 : 85;
+          answers[word] = word === krillionWinner ? 100 : 85;
         }
-        return q;
+        return { ...q, answers };
       });
     }
-    
+
     function pickRandomDeck() {
-      return [...questions].sort(() => Math.random() - 0.5).slice(0, 7);
+      const normalized = ensureOneInAKrillion(questions);
+      return [...normalized].sort(() => Math.random() - 0.5).slice(0, 7);
     }
     let activeDeck = pickRandomDeck();
     
