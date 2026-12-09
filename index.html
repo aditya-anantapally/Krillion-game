@@ -318,6 +318,47 @@
       }
       return { valid: false, points: 0 };
     }
+     async function gradeWithGroq(promptText, userAnswer) {
+      if (!window.GROQ_API_KEY) return { valid: false, points: 0 };
+      const url = "https://groq.com";
+      const systemPrompt = `You are the judge for a Krillion trivia game. Given a prompt and a player's answer, determine if the answer is factually valid (including international/regional foods, places, and culture). If invalid or gibberish, return {"valid": false, "points": 0}. If valid, assign exact Krillion rarity points based on how uncommon the answer is globally:
+- 100: One in a Krillion (ultra-obscure, experts only)
+- 85: Deep Cut (very rare, impressive pull)
+- 60: Rare (uncommon, clever)
+- 30: Schooler (solid mid-tier, known by many)
+- 15: Too Clever (an answer people think is rare so it gets guessed often)
+- 10: Plankton (most obvious top-of-mind answer)
+Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + window.GROQ_API_KEY
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b-versatile",
+            temperature: 0.2,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: `Prompt: "${promptText}"\nPlayer Answer: "${userAnswer}"` }
+            ]
+          })
+        });
+        const data = await res.json();
+        const text = data.choices[0].message.content;
+        const parsed = JSON.parse(text);
+        return {
+          valid: Boolean(parsed.valid),
+          matched: userAnswer.trim().toLowerCase(),
+          points: Number(parsed.points) || 0
+        };
+      } catch (e) {
+        return { valid: false, points: 0 };
+      }
+    }
     function getTierLabel(pts) {
       if (pts >= 100) return "ONE IN A KRILLION";
    if (pts >= 100) return "ONE IN A KRILLION";
