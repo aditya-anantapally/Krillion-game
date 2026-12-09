@@ -366,7 +366,7 @@
           lastRound = currentRound;
           show("game-screen");
           document.getElementById("round-num").innerText = currentRound + 1;
-          document.getElementById("prompt-text").innerText = questions[currentRound];
+          document.getElementById("prompt-text").innerText = questions[currentRound].prompt;
           startCountdown(data.endTime);
         }
 
