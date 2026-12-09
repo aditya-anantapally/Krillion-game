@@ -333,6 +333,38 @@
       return "MISS";
     }
 
+    function renderPodiumAndLeaderboard(playersArray, isLastRound) {
+      const sorted = [...playersArray].sort((a, b) => b.score - a.score);
+      const podiumEl = document.getElementById("podium-box");
+
+      if (isLastRound && sorted.length > 0) {
+        podiumEl.classList.remove("hidden");
+        const first = sorted[0];
+        const second = sorted[1];
+        const third = sorted[2];
+
+        podiumEl.innerHTML = `
+          <div class="podium">
+            ${second ? `<div class="podium-slot podium-2"><div>🥈 2nd</div><div class="podium-name">${second.name}</div><div class="podium-depth">${second.score * 10}m</div></div>` : ""}
+            <div class="podium-slot podium-1"><div>🥇 1st</div><div class="podium-name">${first.name}</div><div class="podium-depth">${first.score * 10}m</div></div>
+            ${third ? `<div class="podium-slot podium-3"><div>🥉 3rd</div><div class="podium-name">${third.name}</div><div class="podium-depth">${third.score * 10}m</div></div>` : ""}
+          </div>
+        `;
+      } else {
+        podiumEl.classList.add("hidden");
+      }
+
+      const medals = ["🥇", "🥈", "🥉"];
+      document.getElementById("leaderboard").innerHTML = sorted
+        .map((p, idx) => `
+          <li>
+            <span>${medals[idx] || `#${idx + 1}`} <b>${p.name}</b></span>
+            <span>${p.score * 10}m (${p.score} pts)</span>
+          </li>
+        `)
+        .join("");
+    }
+    
     const show = (id) => {
       ["home-screen", "lobby-screen", "game-screen", "results-screen"].forEach(s => document.getElementById(s).classList.add("hidden"));
       document.getElementById(id).classList.remove("hidden");
