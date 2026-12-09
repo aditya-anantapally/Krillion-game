@@ -169,7 +169,7 @@
     let activeDeck = pickRandomDeck();
     
     const playerId = "p_" + Math.random().toString(36).substring(2, 9);
-    let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
+    let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, roundTallied = false, currentDepth = 0;
     let soloName = "Diver", soloScore = 0;
 
     const canvas = document.getElementById("ocean-canvas");
