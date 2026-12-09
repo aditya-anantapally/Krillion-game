@@ -399,19 +399,20 @@
           startCountdown(data.endTime);
         }
 
-        if (data.status === "results" && lastStatus !== "results") {
+  if (data.status === "results" && lastStatus !== "results") {
           lastStatus = "results";
           clearInterval(timerInterval);
           timerInterval = null;
           show("results-screen");
-          
+
           const roundAns = (data.answers && data.answers[currentRound]) || {};
           document.getElementById("round-results").innerHTML = Object.entries(data.players).map(([id, p]) => {
             const ans = roundAns[id] || { text: "(blank)", points: 0 };
             return `<li><div><b>${p.name}</b>: ${ans.text}</div><span class="tier-badge">${getTierLabel(ans.points)} (+${ans.points * 10}m)</span></li>`;
           }).join("");
 
-                    const sortedAnswers = Object.entries(questions[currentRound].answers)
+          const currentQ = (typeof activeDeck !== "undefined" ? activeDeck : questions)[currentRound];
+          const sortedAnswers = Object.entries(currentQ.answers)
             .sort((a, b) => b[1] - a[1])
             .map(([word, pts]) => `
               <li>
@@ -421,12 +422,16 @@
             `).join("");
 
           const isLastRound = currentRound + 1 >= 7;
-          
+
           document.getElementById("leaderboard").innerHTML = Object.values(data.players)
             .sort((a, b) => b.score - a.score)
-            .map(p => `<li><span>${p.name}</span><span>${p.score * 10}m (${p.score} pts)</span></li>`).join("");
-          document.getElementById("next-btn").classList.toggle("hidden", !(isHost && currentRound + 1 < questions.length));
-          document.getElementById("restart-btn").classList.toggle("hidden", isHost && currentRound + 1 < questions.length);
+            .map(p => `<li><span>${p.name}</span><span>${p.score * 10}m (${p.score} pts)</span></li>`).join("")
+            + (isLastRound ? `<li><span><b>FINAL DIVE COMPLETE</b></span><span>7 / 7 Rounds</span></li>` : "")
+            + `<li style="background:transparent; border:none; padding-top:0.8rem; color:#7dd3fc;"><b>ALL POSSIBLE ANSWERS:</b></li>`
+            + sortedAnswers;
+
+          document.getElementById("next-btn").classList.toggle("hidden", !(isHost && !isLastRound));
+          document.getElementById("restart-btn").classList.toggle("hidden", !isLastRound);
         }
       };
       tick();
