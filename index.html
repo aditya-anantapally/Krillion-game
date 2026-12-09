@@ -395,11 +395,24 @@
           clearInterval(timerInterval);
           timerInterval = null;
           show("results-screen");
+          
           const roundAns = (data.answers && data.answers[currentRound]) || {};
           document.getElementById("round-results").innerHTML = Object.entries(data.players).map(([id, p]) => {
             const ans = roundAns[id] || { text: "(blank)", points: 0 };
             return `<li><div><b>${p.name}</b>: ${ans.text}</div><span class="tier-badge">${getTierLabel(ans.points)} (+${ans.points * 10}m)</span></li>`;
           }).join("");
+
+                    const sortedAnswers = Object.entries(questions[currentRound].answers)
+            .sort((a, b) => b[1] - a[1])
+            .map(([word, pts]) => `
+              <li>
+                <span>${word}</span>
+                <span class="tier-badge">${getTierLabel(pts)} (${pts} pts)</span>
+              </li>
+            `).join("");
+
+          const isLastRound = currentRound + 1 >= 7;
+          
           document.getElementById("leaderboard").innerHTML = Object.values(data.players)
             .sort((a, b) => b.score - a.score)
             .map(p => `<li><span>${p.name}</span><span>${p.score * 10}m (${p.score} pts)</span></li>`).join("");
