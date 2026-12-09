@@ -532,6 +532,7 @@
     }
     
     async function tallyRound() {
+      roundTallied = true;
       const res = await fetch(fbUrl(`rooms/${roomCode}`));
       const data = await res.json();
       const roundAns = (data.answers && data.answers[currentRound]) || {};
