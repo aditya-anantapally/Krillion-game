@@ -137,8 +137,6 @@
       alert("Script Error on line " + line + ": " + msg);
     };
 
-    const GEMINI_API_KEY = "YOUR_GEMINI_API_KEY";
-
     const firebaseConfig = {
       apiKey: "AIzaSyB9M5S_NNtjK6LhIR0Iwbt0JrGUa3jf-7M",
       authDomain: "https://firebaseapp.com",
@@ -149,16 +147,16 @@
       appId: "1:1000720505118:web:7930dd4906e807763d910f"
     };
 
-    let questions = [
-      "Name a country that has won the FIFA World Cup",
-      "Name a moon in our solar system",
-      "Name an element on the periodic table with a single-letter symbol",
-      "Name a movie that won Best Picture at the Oscars",
-      "Name a U.S. state that borders Canada",
-      "Name a musical instrument in a symphony orchestra",
-      "Name a dog breed recognized by the AKC"
+     let questions = [
+      { prompt: "Name a country that has won the FIFA World Cup", answers: { brazil: 10, germany: 15, argentina: 15, france: 30, italy: 30, spain: 60, england: 85, uruguay: 100 } },
+      { prompt: "Name a planet in our solar system", answers: { earth: 10, mars: 10, jupiter: 15, saturn: 30, venus: 30, mercury: 60, neptune: 85, uranus: 100 } },
+      { prompt: "Name a continent", answers: { "north america": 10, europe: 10, asia: 15, africa: 15, "south america": 30, australia: 60, oceania: 85, antarctica: 100 } },
+      { prompt: "Name a chess piece", answers: { king: 10, queen: 10, pawn: 15, knight: 30, horse: 30, bishop: 60, rook: 85, castle: 100 } },
+      { prompt: "Name a noble gas on the periodic table", answers: { helium: 10, neon: 15, argon: 30, xenon: 60, krypton: 85, radon: 100, oganesson: 100 } },
+      { prompt: "Name a suit in a standard deck of playing cards", answers: { hearts: 10, heart: 10, spades: 15, spade: 15, diamonds: 30, diamond: 30, clubs: 100, club: 100 } },
+      { prompt: "Name a country in Scandinavia", answers: { sweden: 10, norway: 15, denmark: 60, finland: 85, iceland: 100 } }
     ];
-    fetch('./questions.json').then(r => r.json()).then(d => { if (Array.isArray(d) && d.length) questions = d; }).catch(() => {});
+    fetch('./questions.json').then(r => r.json()).then(d => { if (Array.isArray(d) && d.length && d[0].answers) questions = d; }).catch(() => {});
 
     const playerId = "p_" + Math.random().toString(36).substring(2, 9);
     let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
@@ -217,37 +215,33 @@
     }
     drawOcean();
 
-  async function gradeWithGemini(promptText, userAnswer) {
-      const host = "https://aiplatform." + "googleapis.com";
-      const path = "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=";
-      const url = host + path + GEMINI_API_KEY;
-      const systemInstruction = `You are the judge for a Krillion trivia game. Given a prompt and a player's answer, determine if the answer is factually valid. If invalid or gibberish, return {"valid": false, "points": 0}. If valid, assign exact Krillion rarity points based on how obscure/uncommon the answer is among average people:
-- 100: One in a Krillion (ultra-obscure, experts only)
-- 85: Deep Cut (very rare, impressive pull)
-- 60: Rare (uncommon, clever)
-- 30: Schooler (solid mid-tier, known by many)
-- 15: Too Clever (an answer people think is rare so it gets guessed often)
-- 10: Plankton (most obvious top-of-mind answer)
-Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
-
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `${systemInstruction}\n\nPrompt: "${promptText}"\nPlayer Answer: "${userAnswer}"` }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
-          })
-        });
-        const data = await res.json();
-        const text = data.candidates[0].content.parts[0].text;
-        return JSON.parse(text);
-      } catch (err) {
-        console.error(err);
-        return { valid: false, points: 0, error: true };
+ function editDistance(a, b) {
+      const m = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 0; j <= b.length; j++) m[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          m[i][j] = a[i - 1] === b[j - 1]
+            ? m[i - 1][j - 1]
+            : Math.min(m[i - 1][j - 1] + 1, m[i][j - 1] + 1, m[i - 1][j] + 1);
+        }
       }
+      return m[a.length][b.length];
     }
 
+    function gradeLocalAnswer(roundObj, rawInput) {
+      const clean = rawInput.trim().toLowerCase().replace(/[^a-z0-9 ]/g, "");
+      if (!clean) return { valid: false, points: 0 };
+      if (roundObj.answers[clean] !== undefined) {
+        return { valid: true, matched: clean, points: roundObj.answers[clean] };
+      }
+      for (const [key, pts] of Object.entries(roundObj.answers)) {
+        const maxTypos = key.length >= 8 ? 2 : key.length >= 5 ? 1 : 0;
+        if (maxTypos > 0 && editDistance(clean, key) <= maxTypos) {
+          return { valid: true, matched: key, points: pts };
+        }
+      }
+      return { valid: false, points: 0 };
+    }
     function getTierLabel(pts) {
       if (pts >= 100) return "ONE IN A KRILLION";
    if (pts >= 100) return "ONE IN A KRILLION";
@@ -440,25 +434,18 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
       }, 250);
     }
 
-    async function tryAnswer() {
+     async function tryAnswer() {
       if (lockedIn) return;
       const inputEl = document.getElementById("answer-input");
-      const btnEl = document.getElementById("submit-btn");
       const fbEl = document.getElementById("feedback-msg");
       const raw = inputEl.value.trim();
       if (!raw) return;
 
-      btnEl.disabled = true;
-      fbEl.style.color = "#38bdf8";
-      fbEl.innerText = "Checking with sonar...";
-
-      const result = await gradeWithGemini(questions[currentRound], raw);
-      if (lockedIn) return;
+      const result = gradeLocalAnswer(questions[currentRound], raw);
 
       if (!result.valid) {
-        btnEl.disabled = false;
         fbEl.style.color = "#fb7185";
-        fbEl.innerText = result.error ? "Sonar error—check API key!" : `"${raw}" didn't count—try another!`;
+        fbEl.innerText = `"${raw}" didn't count—try another!`;
         inputEl.classList.remove("shake");
         void inputEl.offsetWidth;
         inputEl.classList.add("shake");
@@ -468,16 +455,17 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
 
       lockedIn = true;
       inputEl.disabled = true;
-      if (isSolo) return finishSoloRound(raw.toLowerCase(), result.points);
+      document.getElementById("submit-btn").disabled = true;
+      if (isSolo) return finishSoloRound(result.matched, result.points);
 
       fbEl.style.color = "#4ade80";
       fbEl.innerText = "Locked in! Waiting for other divers...";
       await fetch(fbUrl(`rooms/${roomCode}/answers/${currentRound}/${playerId}`), {
         method: "PUT",
-        body: JSON.stringify({ text: raw.toLowerCase(), points: result.points })
+        body: JSON.stringify({ text: result.matched, points: result.points })
       });
     }
-
+    
     async function tallyRound() {
       const res = await fetch(fbUrl(`rooms/${roomCode}`));
       const data = await res.json();
