@@ -10,6 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
 jobs:
   deploy:
     environment:
@@ -19,7 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Inject Gemini API Key
-        run: sed -i "s|YOUR_GEMINI_API_KEY|${{ secrets.GEMINI_API_KEY }}|g" index.html
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          CLEAN_KEY=$(printf '%s' "$KEY" | tr -d '\r\n ')
+          sed -i "s|YOUR_GEMINI_API_KEY|$CLEAN_KEY|g" index.html
       - uses: actions/configure-pages@v5
         with:
           enablement: true
