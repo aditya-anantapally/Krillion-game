@@ -492,7 +492,7 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
         updates[`players/${id}/score`] = p.score + pts;
       });
       await fetch(fbUrl(`rooms/${roomCode}`), { method: "PATCH", body: JSON.stringify(updates) });
-    }yId("answer-input").addEventListener("keydown", (e) => { if (e.key === "Enter") tryAnswer(); });
+    ("answer-input").addEventListener("keydown", (e) => { if (e.key === "Enter") tryAnswer(); });
  document.getElementById("btn-solo").addEventListener("click", startSolo);
     document.getElementById("btn-create").addEventListener("click", createRoom);
     document.getElementById("btn-join").addEventListener("click", joinRoom);
