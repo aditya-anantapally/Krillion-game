@@ -217,9 +217,9 @@
     }
     drawOcean();
 
-   async function gradeWithGemini(promptText, userAnswer) {
-      const host = "https://generativelanguage." + "googleapis.com";
-      const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+  async function gradeWithGemini(promptText, userAnswer) {
+      const host = "https://aiplatform." + "googleapis.com";
+      const path = "/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=";
       const url = host + path + GEMINI_API_KEY;
       const systemInstruction = `You are the judge for a Krillion trivia game. Given a prompt and a player's answer, determine if the answer is factually valid. If invalid or gibberish, return {"valid": false, "points": 0}. If valid, assign exact Krillion rarity points based on how obscure/uncommon the answer is among average people:
 - 100: One in a Krillion (ultra-obscure, experts only)
