@@ -209,6 +209,24 @@
       })
       .catch(() => {});
 
+    function ensureOneInAKrillion(list) {
+      return list.map((q) => {
+        const entries = Object.entries(q.answers || {});
+        if (!entries.length) return q;
+
+        const maxPts = Math.max(...entries.map(([, pts]) => pts));
+        const topWords = entries.filter(([, pts]) => pts === maxPts).map(([word]) => word);
+
+        // Pick 1 winner for 100 pts (use the last/rarest listed entry)
+        const krillionWinner = topWords[topWords.length - 1];
+
+        for (const word of topWords) {
+          q.answers[word] = word === krillionWinner ? 100 : 85;
+        }
+        return q;
+      });
+    }
+    
     function pickRandomDeck() {
       return [...questions].sort(() => Math.random() - 0.5).slice(0, 7);
     }
