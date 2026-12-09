@@ -163,6 +163,11 @@
     ];
     fetch('./questions.json').then(r => r.json()).then(d => { if (Array.isArray(d) && d.length && d[0].answers) questions = d; }).catch(() => {});
 
+    function pickRandomDeck() {
+      return [...questions].sort(() => Math.random() - 0.5).slice(0, 7);
+    }
+    let activeDeck = pickRandomDeck();
+    
     const playerId = "p_" + Math.random().toString(36).substring(2, 9);
     let roomCode = "", isHost = false, isSolo = false, currentRound = 0, timerInterval = null, lockedIn = false, currentDepth = 0;
     let soloName = "Diver", soloScore = 0;
@@ -264,6 +269,7 @@
     };
 
     function startSolo() {
+      activeDeck = pickRandomDeck();
       isSolo = true;
       isHost = true;
       soloName = document.getElementById("player-name").value.trim() || "Diver";
@@ -279,7 +285,7 @@
       currentRound = roundIdx;
       show("game-screen");
       document.getElementById("round-num").innerText = currentRound + 1;
-      document.getElementById("prompt-text").innerText = questions[currentRound].prompt;
+      document.getElementById("prompt-text").innerText = activeDeck[currentRound].prompt;
       startCountdown(Date.now() + 25000);
     }
 
@@ -299,7 +305,7 @@
         </li>
       `;
 
-      const sortedAnswers = Object.entries(questions[currentRound].answers)
+      const sortedAnswers = Object.entries(activeDeck[currentRound].answers)
         .sort((a, b) => b[1] - a[1])
         .map(([word, pts]) => `
           <li>
@@ -326,12 +332,13 @@
     async function createRoom() {
       try {
         isSolo = false;
+        activeDeck = pickRandomDeck();
         const name = document.getElementById("player-name").value.trim() || "Host";
         roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
         isHost = true;
         const res = await fetch(fbUrl(`rooms/${roomCode}`), {
           method: "PUT",
-          body: JSON.stringify({ status: "lobby", round: 0, players: { [playerId]: { name, score: 0 } } })
+          body: JSON.stringify({ status: "lobby", round: 0, deck: activeDeck, players: { [playerId]: { name, score: 0 } } })
         });
         if (!res.ok) throw new Error("Firebase blocked or rules denied");
         pollRoom();
@@ -347,6 +354,7 @@
         roomCode = document.getElementById("room-code-input").value.trim().toUpperCase();
         const res = await fetch(fbUrl(`rooms/${roomCode}`));
         const data = await res.json();
+        if (data.deck) activeDeck = data.deck;
         if (!data) return alert("Dive room not found!");
         await fetch(fbUrl(`rooms/${roomCode}/players/${playerId}`), {
           method: "PUT",
@@ -366,6 +374,7 @@
       const tick = async () => {
         const res = await fetch(fbUrl(`rooms/${roomCode}`));
         const data = await res.json();
+        if (data.deck) activeDeck = data.deck;
         if (!data) return;
         currentRound = data.round;
 
@@ -386,7 +395,7 @@
           lastRound = currentRound;
           show("game-screen");
           document.getElementById("round-num").innerText = currentRound + 1;
-          document.getElementById("prompt-text").innerText = questions[currentRound].prompt;
+          document.getElementById("prompt-text").innerText = activeDeck[currentRound].prompt;
           startCountdown(data.endTime);
         }
 
@@ -474,7 +483,7 @@
       const raw = inputEl.value.trim();
       if (!raw) return;
 
-      const result = gradeLocalAnswer(questions[currentRound], raw);
+      const result = gradeLocalAnswer(activeDeck[currentRound], raw);
 
       if (!result.valid) {
         fbEl.style.color = "#fb7185";
