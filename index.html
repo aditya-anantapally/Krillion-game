@@ -153,15 +153,62 @@
     };
 
      let questions = [
-      { prompt: "Name a country that has won the FIFA World Cup", answers: { brazil: 10, germany: 15, argentina: 15, france: 30, italy: 30, spain: 60, england: 85, uruguay: 100 } },
-      { prompt: "Name a planet in our solar system", answers: { earth: 10, mars: 10, jupiter: 15, saturn: 30, venus: 30, mercury: 60, neptune: 85, uranus: 100 } },
-      { prompt: "Name a continent", answers: { "north america": 10, europe: 10, asia: 15, africa: 15, "south america": 30, australia: 60, oceania: 85, antarctica: 100 } },
-      { prompt: "Name a chess piece", answers: { king: 10, queen: 10, pawn: 15, knight: 30, horse: 30, bishop: 60, rook: 85, castle: 100 } },
-      { prompt: "Name a noble gas on the periodic table", answers: { helium: 10, neon: 15, argon: 30, xenon: 60, krypton: 85, radon: 100, oganesson: 100 } },
-      { prompt: "Name a suit in a standard deck of playing cards", answers: { hearts: 10, heart: 10, spades: 15, spade: 15, diamonds: 30, diamond: 30, clubs: 100, club: 100 } },
-      { prompt: "Name a country in Scandinavia", answers: { sweden: 10, norway: 15, denmark: 60, finland: 85, iceland: 100 } }
-    ];
-    fetch('./questions.json').then(r => r.json()).then(d => { if (Array.isArray(d) && d.length && d[0].answers) questions = d; }).catch(() => {});
+    fetch('./questions.json')
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d) && d.length && d[0].answers) {
+          questions = d;
+          activeDeck = pickRandomDeck();
+        }
+      })
+      .catch(() => {});
+
+     const TIER_POINTS = {
+      "plankton": 10,
+      "too clever": 15,
+      "schooler": 30,
+      "rare": 60,
+      "deep cut": 85,
+      "one in a krillion": 100
+    };
+
+    const datasetHost = "https://raw.githubusercontent." + "com";
+    const datasetPath = "/StruggleYang/krillion-dataset/main/data/krillion_dives.json";
+
+    fetch(datasetHost + datasetPath)
+      .then((r) => r.json())
+      .then((dives) => {
+        const converted = [];
+        const seen = new Set();
+
+        for (const dive of dives) {
+          for (const item of dive.prompts || []) {
+            const promptText = (item.q || "").trim();
+            if (!promptText || seen.has(promptText)) continue;
+
+            const answersMap = {};
+            for (const tier of item.tiers || []) {
+              const pts = TIER_POINTS[(tier.name || "").trim().toLowerCase()];
+              if (!pts) continue;
+              for (const pick of tier.picks || []) {
+                const clean = pick.trim().toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+                if (clean) answersMap[clean] = pts;
+              }
+            }
+
+            if (Object.keys(answersMap).length > 0) {
+              seen.add(promptText);
+              converted.push({ prompt: promptText, answers: answersMap });
+            }
+          }
+        }
+
+        if (converted.length > 0) {
+          questions = converted;
+          activeDeck = pickRandomDeck();
+        }
+      })
+      .catch(() => {});
 
     function pickRandomDeck() {
       return [...questions].sort(() => Math.random() - 0.5).slice(0, 7);
