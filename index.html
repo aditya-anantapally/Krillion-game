@@ -122,11 +122,16 @@
       <div id="feedback-msg" class="status-msg"></div>
     </div>
 
-    <div id="results-screen" class="hidden">
-      <h2>Dive Report</h2>
+ <div id="results-screen" class="hidden">
+      <h2 id="report-title">Dive Report</h2>
       <ul id="round-results"></ul>
       <h3>Deepest Divers</h3>
       <ul id="leaderboard"></ul>
+      <div id="possible-answers-box">
+        <h4 style="margin:0.8rem 0 0.3rem; color:#7dd3fc;">All Valid Answers & Tiers</h4>
+        <ul id="all-answers-list" style="max-height: 180px; overflow-y: auto;"></ul>
+      </div>
+      <div id="final-stats" class="hidden" style="background:#0c4a6e; padding:0.75rem; border-radius:8px; margin-top:0.75rem;"></div>
       <button id="next-btn" type="button" class="hidden">Dive Deeper</button>
       <button id="restart-btn" type="button" class="hidden" style="background:#334155; margin-top:0.5rem;">Play Again</button>
     </div>
