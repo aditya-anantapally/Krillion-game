@@ -390,14 +390,28 @@
           document.getElementById(isHost ? "start-btn" : "waiting-msg").classList.remove("hidden");
         }
 
-        if (data.status === "playing" && (lastStatus !== "playing" || lastRound !== currentRound)) {
-          lastStatus = "playing";
-          lastRound = currentRound;
-          show("game-screen");
-          document.getElementById("round-num").innerText = currentRound + 1;
-          document.getElementById("prompt-text").innerText = activeDeck[currentRound].prompt;
-          startCountdown(data.endTime);
+        if (data.status === "playing") {
+          if (lastStatus !== "playing" || lastRound !== currentRound) {
+            lastStatus = "playing";
+            lastRound = currentRound;
+            show("game-screen");
+            document.getElementById("round-num").innerText = currentRound + 1;
+            document.getElementById("prompt-text").innerText = activeDeck[currentRound].prompt;
+            startCountdown(data.endTime);
+          }
+
+          const totalPlayers = Object.keys(data.players || {}).length;
+          const roundAns = (data.answers && data.answers[currentRound]) || {};
+          const answeredCount = Object.keys(roundAns).length;
+
+          if (isHost && totalPlayers > 0 && answeredCount >= totalPlayers && !roundTallied) {
+            roundTallied = true;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            tallyRound();
+          }
         }
+
 
   if (data.status === "results" && lastStatus !== "results") {
           lastStatus = "results";
