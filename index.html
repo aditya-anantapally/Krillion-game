@@ -463,9 +463,12 @@
     function startCountdown(endTime) {
       if (timerInterval) return;
       lockedIn = false;
+      roundTallied = false;
+      
       const inputEl = document.getElementById("answer-input");
       const btnEl = document.getElementById("submit-btn");
       const fbEl = document.getElementById("feedback-msg");
+      
       inputEl.value = "";
       inputEl.disabled = false;
       btnEl.disabled = false;
@@ -490,11 +493,12 @@
               body: JSON.stringify({ text: "(time out)", points: 0 })
             });
           }
-          if (isHost && !isSolo) setTimeout(tallyRound, 1500);
-        }
-      }, 250);
-    }
-
+          if (isHost && !isSolo && !roundTallied) {
+            roundTallied = true;
+            setTimeout(tallyRound, 1500);
+          }
+        }, 250);
+      }
      async function tryAnswer() {
       if (lockedIn) return;
       const inputEl = document.getElementById("answer-input");
