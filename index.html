@@ -291,19 +291,34 @@
       document.getElementById("my-depth").innerText = currentDepth;
 
       show("results-screen");
-      document.getElementById("round-results").innerHTML = `<li>
-        <div><b>${soloName}</b>: ${answerText}</div>
-        <span class="tier-badge">${getTierLabel(points)} (+${points * 10}m)</span>
-      </li>`;
-      document.getElementById("leaderboard").innerHTML = `<li><span>${soloName}</span><span>${currentDepth}m (${soloScore} pts)</span></li>`;
 
-      if (currentRound + 1 < questions.length) {
-        document.getElementById("next-btn").classList.remove("hidden");
-        document.getElementById("restart-btn").classList.add("hidden");
-      } else {
-        document.getElementById("next-btn").classList.add("hidden");
-        document.getElementById("restart-btn").classList.remove("hidden");
-      }
+      document.getElementById("round-results").innerHTML = `
+        <li>
+          <div><b>${soloName}</b>: ${answerText}</div>
+          <span class="tier-badge">${getTierLabel(points)} (+${points * 10}m)</span>
+        </li>
+      `;
+
+      const sortedAnswers = Object.entries(questions[currentRound].answers)
+        .sort((a, b) => b[1] - a[1])
+        .map(([word, pts]) => `
+          <li>
+            <span>${word}</span>
+            <span class="tier-badge">${getTierLabel(pts)} (${pts} pts)</span>
+          </li>
+        `).join("");
+
+      const isLastRound = currentRound + 1 >= 7;
+
+      document.getElementById("leaderboard").innerHTML = `
+        <li><span>${soloName}</span><span>${currentDepth}m (${soloScore} pts)</span></li>
+        ${isLastRound ? `<li><span><b>FINAL STATS</b></span><span>Avg: ${Math.round(soloScore / 7)} pts/round</span></li>` : ""}
+        <li style="background:transparent; border:none; padding-top:0.8rem; color:#7dd3fc;"><b>ALL POSSIBLE ANSWERS:</b></li>
+        ${sortedAnswers}
+      `;
+
+      document.getElementById("next-btn").classList.toggle("hidden", isLastRound);
+      document.getElementById("restart-btn").classList.toggle("hidden", !isLastRound);
     }
 
     const fbUrl = (path) => `${firebaseConfig.databaseURL}/${path}.json`;
