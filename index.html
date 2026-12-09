@@ -152,18 +152,18 @@
       appId: "1:1000720505118:web:7930dd4906e807763d910f"
     };
 
-     let questions = [
+    let questions = [
     fetch('./questions.json')
-      .then((r) => r.json())
-      .then((d) => {
-        if (Array.isArray(d) && d.length && d[0].answers) {
-          questions = d;
-          activeDeck = pickRandomDeck();
-        }
-      })
-      .catch(() => {});
+      { prompt: "Name a country in Europe", answers: { france: 10, germany: 10, italy: 15, spain: 15, uk: 15, england: 15, poland: 30, greece: 30, sweden: 30, norway: 30, portugal: 30, ireland: 30, switzerland: 30, austria: 60, belgium: 60, denmark: 60, finland: 60, hungary: 60, croatia: 60, romania: 60, ukraine: 60, iceland: 85, slovakia: 85, slovenia: 85, bulgaria: 85, serbia: 85, estonia: 85, latvia: 85, lithuania: 85, luxembourg: 85, albania: 100, andorra: 100, liechtenstein: 100, malta: 100, moldova: 100, monaco: 100, montenegro: 100, "san marino": 100, "vatican city": 100 } },
+      { prompt: "Name a U.S. state", answers: { california: 10, texas: 10, "new york": 10, florida: 10, illinois: 15, ohio: 15, pennsylvania: 15, michigan: 15, georgia: 15, virginia: 30, washington: 30, arizona: 30, massachusetts: 30, tennessee: 30, indiana: 30, missouri: 30, maryland: 30, wisconsin: 30, colorado: 30, minnesota: 30, alabama: 60, louisiana: 60, kentucky: 60, oregon: 60, oklahoma: 60, connecticut: 60, utah: 60, iowa: 60, nevada: 60, arkansas: 60, mississippi: 60, kansas: 60, nebraska: 85, idaho: 85, hawaii: 85, maine: 85, montana: 85, delaware: 85, alaska: 85, vermont: 100, wyoming: 100 } },
+      { prompt: "Name a chemical element", answers: { oxygen: 10, hydrogen: 10, gold: 10, carbon: 15, helium: 15, iron: 15, silver: 15, nitrogen: 15, copper: 30, sodium: 30, calcium: 30, potassium: 30, neon: 30, uranium: 30, aluminum: 30, lead: 30, zinc: 30, mercury: 30, chlorine: 60, titanium: 60, platinum: 60, lithium: 60, argon: 60, nickel: 60, magnesium: 60, sulfur: 60, phosphorus: 60, tin: 60, xenon: 85, krypton: 85, radon: 85, bismuth: 85, cobalt: 85, tungsten: 85, arsenic: 85, iodine: 85, boron: 85, fluorine: 85, ytterbium: 100, yttrium: 100, osmium: 100, iridium: 100, gallium: 100, palladium: 100, rhodium: 100, ruthenium: 100, scandium: 100, selenium: 100, thorium: 100, vanadium: 100 } },
+      { prompt: "Name a fruit", answers: { apple: 10, banana: 10, orange: 10, strawberry: 10, grape: 15, watermelon: 15, pineapple: 15, mango: 15, blueberry: 15, peach: 30, pear: 30, cherry: 30, lemon: 30, lime: 30, kiwi: 30, raspberry: 30, blackberry: 30, plum: 30, cantaloupe: 60, honeydew: 60, apricot: 60, nectarine: 60, pomegranate: 60, coconut: 60, avocado: 60, tomato: 60, grapefruit: 60, papaya: 60, "dragon fruit": 85, "passion fruit": 85, fig: 85, guava: 85, lychee: 85, starfruit: 85, cranberry: 85, tangerine: 85, clementine: 85, durian: 100, jackfruit: 100, kumquat: 100, persimmon: 100, plantain: 100, quince: 100, rambutan: 100, tamarind: 100, yuzu: 100 } },
+      { prompt: "Name a dog breed", answers: { "golden retriever": 10, labrador: 10, "german shepherd": 10, bulldog: 15, poodle: 15, beagle: 15, husky: 15, chihuahua: 15, pug: 30, dachshund: 30, boxer: 30, rottweiler: 30, corgi: 30, "french bulldog": 30, "shih tzu": 30, pitbull: 30, "border collie": 30, doberman: 60, "great dane": 60, dalmatian: 60, pomeranian: 60, yorkie: 60, "shiba inu": 60, maltese: 60, "saint bernard": 85, "basset hound": 85, bloodhound: 85, greyhound: 85, akita: 85, samoyed: 85, "chow chow": 85, malamute: 85, whippet: 85, basenji: 100, borzoi: 100, "irish wolfhound": 100, newfoundland: 100, papillon: 100, saluki: 100 } },
+      { prompt: "Name a color", answers: { red: 10, blue: 10, green: 10, yellow: 10, purple: 15, orange: 15, black: 15, white: 15, pink: 15, brown: 30, gray: 30, grey: 30, violet: 30, indigo: 30, turquoise: 30, teal: 30, gold: 30, silver: 30, maroon: 60, navy: 60, cyan: 60, magenta: 60, beige: 60, lavender: 60, peach: 60, coral: 60, olive: 60, crimson: 60, scarlet: 85, burgundy: 85, amber: 85, emerald: 85, sapphire: 85, ivory: 85, tan: 85, khaki: 85, lime: 85, mint: 85, aqua: 85, periwinkle: 100, chartreuse: 100, cerulean: 100, fuchsia: 100, mauve: 100, ochre: 100, sepia: 100, sienna: 100, taupe: 100, vermilion: 100 } },
+      { prompt: "Name a musical instrument", answers: { guitar: 10, piano: 10, drums: 10, violin: 15, flute: 15, trumpet: 15, saxophone: 15, cello: 30, clarinet: 30, bass: 30, ukulele: 30, trombone: 30, harp: 30, tuba: 60, oboe: 60, viola: 60, banjo: 60, "french horn": 60, xylophone: 60, accordion: 60, harmonica: 60, tambourine: 60, bassoon: 85, mandolin: 85, bagpipes: 85, organ: 85, harpsichord: 85, piccolo: 85, marimba: 85, timpani: 85, sitar: 85, bongo: 85, triangle: 85, theremin: 100, kalimba: 100, didgeridoo: 100, dulcimer: 100, euphonium: 100, glockenspiel: 100, kazoo: 100, lute: 100, lyre: 100, melodica: 100, ocarina: 100, synthesizer: 100, vibraphone: 100, zither: 100 } }
+    ];
 
-     const TIER_POINTS = {
+    const TIER_POINTS = {
       "plankton": 10,
       "too clever": 15,
       "schooler": 30,
