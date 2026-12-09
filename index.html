@@ -607,16 +607,27 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
         }
       }, 250);
     }
-     async function tryAnswer() {
+    async function tryAnswer() {
       if (lockedIn) return;
       const inputEl = document.getElementById("answer-input");
+      const btnEl = document.getElementById("submit-btn");
       const fbEl = document.getElementById("feedback-msg");
       const raw = inputEl.value.trim();
       if (!raw) return;
 
-      const result = gradeLocalAnswer(activeDeck[currentRound], raw);
+      let result = gradeLocalAnswer(activeDeck[currentRound], raw);
+
+      if (!result.valid && window.GROQ_API_KEY) {
+        inputEl.disabled = true;
+        btnEl.disabled = true;
+        fbEl.style.color = "#38bdf8";
+        fbEl.innerText = "Checking deep ocean archives...";
+        result = await gradeWithGroq(activeDeck[currentRound].prompt, raw);
+      }
 
       if (!result.valid) {
+        inputEl.disabled = false;
+        btnEl.disabled = false;
         fbEl.style.color = "#fb7185";
         fbEl.innerText = `"${raw}" didn't count—try another!`;
         inputEl.classList.remove("shake");
@@ -628,7 +639,7 @@ Respond ONLY with raw JSON: {"valid": boolean, "points": number}`;
 
       lockedIn = true;
       inputEl.disabled = true;
-      document.getElementById("submit-btn").disabled = true;
+      btnEl.disabled = true;
       if (isSolo) return finishSoloRound(result.matched, result.points);
 
       fbEl.style.color = "#4ade80";
